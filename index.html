@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>LoL Champions</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #111; color: #fff; margin:0; padding:20px; }
+    h1 { margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, 120px); gap: 12px; }
+    .champ { text-align: center; cursor: pointer; transition: transform 0.2s; }
+    .champ img { width: 100px; border-radius: 8px; border: 3px solid transparent; }
+    .champ.selected img { border-color: gold; }
+    .champ:hover { transform: scale(1.05); }
+    .buttons { margin-bottom: 16px; }
+    .buttons button { margin-right: 8px; padding: 6px 12px; cursor: pointer; border: none; border-radius: 6px; background: #444; color: #fff; }
+    .buttons button.active { background: gold; color: black; }
+    #search { margin-bottom: 16px; padding: 6px; width: 250px; border-radius: 6px; border: none; }
+  </style>
+</head>
+<body>
+  <h1>League of Legends Champions</h1>
+
+  <div style="margin-bottom: 16px;">
+  <input 
+    type="text" 
+    id="search" 
+    placeholder="Search champions..." 
+    oninput="render()" 
+    style="padding:8px 12px; width: 250px; border-radius: 6px; border: 2px solid #555; background: #222; color: #fff; font-size: 16px;"
+  >
+   <button onclick="clearSearch()" style="padding:6px 12px; border:none; border-radius:6px; background:#444; color:#fff; cursor:pointer;">Clear</button>
+</div>
+
+  <!-- Filter buttons -->
+  <div class="buttons">
+    <button id="allBtn" class="active" onclick="setFilter('all')">Show All</button>
+    <button id="uncheckedBtn" onclick="setFilter('unchecked')">Show Unchecked</button>
+    <button id="checkedBtn" onclick="setFilter('checked')">Show Checked</button>
+  </div>
+
+  <!-- Champion grid -->
+  <div id="champions" class="grid"></div>
+
+  <script>
+    const selected = {}; // tracks champion selections
+    let champs = [];     // list of champions
+    let filter = "all";  // current filter
+    let version = "";    // Data Dragon version
+
+    // Load champions from Data Dragon
+    async function loadChampions() {
+      const versions = await fetch("https://ddragon.leagueoflegends.com/api/versions.json").then(r => r.json());
+      version = versions[0];
+      const data = await fetch(`https://ddragon.leagueoflegends.com/cdn/${version}/data/en_US/champion.json`).then(r => r.json());
+      champs = Object.values(data.data);
+
+      // Load saved selections from localStorage
+      const saved = JSON.parse(localStorage.getItem("selectedChamps")) || {};
+      champs.forEach(ch => selected[ch.id] = saved[ch.id] || false);
+
+      render();
+    }
+
+    // Set filter and update button styles
+    function setFilter(type) {
+      filter = type;
+      document.getElementById("allBtn").classList.toggle("active", type === "all");
+      document.getElementById("uncheckedBtn").classList.toggle("active", type === "unchecked");
+      document.getElementById("checkedBtn").classList.toggle("active", type === "checked");
+      render();
+    }
+
+    // Render champions grid
+    function render() {
+      const container = document.getElementById("champions");
+      container.innerHTML = "";
+      const searchText = document.getElementById("search").value.toLowerCase();
+
+      champs.forEach(champ => {
+        // Filter by button
+        if (filter === "checked" && !selected[champ.id]) return;
+        if (filter === "unchecked" && selected[champ.id]) return;
+
+        // Filter by search
+        if (!champ.name.toLowerCase().includes(searchText)) return;
+
+        const div = document.createElement("div");
+        div.className = "champ" + (selected[champ.id] ? " selected" : "");
+        div.innerHTML = `
+          <img src="https://ddragon.leagueoflegends.com/cdn/${version}/img/champion/${champ.image.full}" alt="${champ.name}" />
+          <p>${champ.name}</p>
+        `;
+
+        div.addEventListener("click", () => {
+          selected[champ.id] = !selected[champ.id];
+          localStorage.setItem("selectedChamps", JSON.stringify(selected));
+          render();
+        });
+
+        container.appendChild(div);
+      });
+    }
+
+    loadChampions();
+
+    function clearSearch() {
+  const searchInput = document.getElementById("search");
+  searchInput.value = ""; // clear input
+  render();               // re-render champions
+}
+
+  </script>
+</body>
+</html>
